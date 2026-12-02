@@ -16,7 +16,7 @@ No ENS required. No agents required. Any CCIP-Read project can plug in a resolve
 
 Every record ccip-router serves is independently checkable from public data — you never have to trust a node.
 
-**On-chain, trustless (no node in the loop).** The mesh's attestations recompute on Ethereum: call `verify(...)` on the live `WyriweProofVerifier` v2 (Sepolia [`0x75E8…A40d`](https://sepolia.etherscan.io/address/0x75E8012Da4d96504D275D79D282b649a3998A40d#code)) — it recomputes the ERC-8281 / OCP commitment and checks that the EIP-712 signature recovers to the attestor named in `metadata`, entirely on-chain, **no external calls**. A `true` means that attestor signed exactly this attestation; whether that attestor speaks for the agent is the caller's check. Mainnet v2: [`0xAa0d…2B31`](https://etherscan.io/address/0xAa0da66A346ea92F223b4FA9E4bAAcDD68502B31#code). (v1 at `0x001eFFa0…` on Sepolia and `0xd8a0…8a09` on mainnet accepted a signature from ANY key; do not use it.)
+**On-chain, trustless (no node in the loop).** The mesh's attestations recompute on Ethereum: call `verify(...)` on the live `WyriweProofVerifier` v2 (Sepolia [`0x75E8…A40d`](https://sepolia.etherscan.io/address/0x75E8012Da4d96504D275D79D282b649a3998A40d#code)) — it recomputes the attestation's `commitmentHash` and checks that the EIP-712 signature recovers to the attestor named in `metadata`, entirely on-chain, **no external calls**. A `true` means that attestor signed exactly this attestation; whether that attestor speaks for the agent is the caller's check. Mainnet v2: [`0xAa0d…2B31`](https://etherscan.io/address/0xAa0da66A346ea92F223b4FA9E4bAAcDD68502B31#code). (v1 at `0x001eFFa0…` on Sepolia and `0xd8a0…8a09` on mainnet accepted a signature from ANY key; do not use it.)
 
 **Off-chain (one request).** Ask any mesh node for the signed proof of a record and check the signature yourself:
 
@@ -136,7 +136,7 @@ graph TB
     S["EIP-191 · Record signing\nkeccak256(inputHash · namespace · valueHash · ts)"]
     W["WYRIWE · Input provenance\nsentinel path: inputHash = rawInputHash\nnon-sentinel: inputHash = keccak256(abi.encode(raw, pipelineHash))"]
     I["ERC-8004 · Agent identity\nagentId · registryAddress declared on-chain"]
-    O["ERC-8281 (OCP) · Commitment shape\ncommitmentHash = keccak256(agentId · modelHash · inputHash · outputHash · ts)"]
+    O["Commitment shape (OCP-style, not ERC-8281 extraction)\ncommitmentHash = keccak256(agentId · modelHash · inputHash · outputHash · ts)"]
     P["ERC-8263 · On-chain anchor\ncommitmentHash → proofHash in TruthAnchorV1\nAnchorProof(agentIdScheme, agentId, proofHash, operator, aux)"]
     A["EIP-712 · WyriweAttestation\nstructured signing · verifiable by any peer · synced by mesh"]
     V["VNI · Node identity\nEIP-191 signed { nodeId · signerAddress · url · version · ts }"]
@@ -153,7 +153,7 @@ All ccip-router contracts are permissionless — no owner, no admin. One deploym
 
 | Contract | Sepolia address | Purpose |
 |---|---|---|
-| `AttestationIndex` | [`0x107D706112225aC57eCf6692FBbDC283fb6E3698`](https://sepolia.etherscan.io/address/0x107D706112225aC57eCf6692FBbDC283fb6E3698) | ccip-router's ERC-8281 (OCP)-compatible commitment store. Stores `signerOf[commitmentHash]` and `commitmentOf[inputHash]`. Valid ERC-8281 anchor — distinct from the ERC-8263 canonical contract. |
+| `AttestationIndex` | [`0x107D706112225aC57eCf6692FBbDC283fb6E3698`](https://sepolia.etherscan.io/address/0x107D706112225aC57eCf6692FBbDC283fb6E3698) | ccip-router's commitment store. Stores `signerOf[commitmentHash]` and `commitmentOf[inputHash]`. Not an ERC-8281 anchor (it has no `record(bytes32)` / `Recorded` event); distinct from the ERC-8263 canonical contract. |
 | `NodeRegistry` | [`0x6be4966596A9CBaa7260ab6EbbFFA69bBC9a42b7`](https://sepolia.etherscan.io/address/0x6be4966596A9CBaa7260ab6EbbFFA69bBC9a42b7) | Public directory of nodes. `register(url, sig)` proves key ownership via EIP-191 — the relayer (`msg.sender`) does not need to be the signing key. |
 | `WyriweProofVerifier` v2 | [`0x75E8012Da4d96504D275D79D282b649a3998A40d`](https://sepolia.etherscan.io/address/0x75E8012Da4d96504D275D79D282b649a3998A40d#code) | ERC-8274 `IProofVerifier`, `proofSystem() = "attestation/wyriwe"`. `verify(inputHash, outputHash, abi.encode(agentId, registry, attestor), abi.encode(modelHash, rawInputHash, sanitizationPipelineHash, commitmentHash, timestamp, sig))` — recomputes the ERC-8281 (OCP) commitment and requires the EIP-712 signature (domain `WyriweAttestation`, `verifyingContract = registry`) to recover to `attestor`; low-s only. No external calls. Source verified on Sourcify. |
 | `WyriweProofVerifier` v1 *(do not use)* | [`0x001eFFa0fD1D171b164808644678F3301d8EDC96`](https://sepolia.etherscan.io/address/0x001eFFa0fD1D171b164808644678F3301d8EDC96#code) | Accepted a signature from any key (`ecrecover != 0`). Replaced by v2. |
@@ -170,7 +170,7 @@ All ccip-router contracts are permissionless — no owner, no admin. One deploym
 |---|---|---|
 | `TruthAnchorV1` | [`0x89EE9b68c3b2f50cbE9D0fC4Dc134939a0475c1C`](https://sepolia.etherscan.io/address/0x89EE9b68c3b2f50cbE9D0fC4Dc134939a0475c1C) | [`0xe95d6a15966984c209a62a2c188828555eb5ec3d`](https://etherscan.io/address/0xe95d6a15966984c209a62a2c188828555eb5ec3d) |
 
-`TruthAnchorV1` emits the canonical `AnchorProof(uint8 agentIdScheme, bytes32 agentId, bytes32 proofHash, address operator, bytes aux)` event that ERC-8281 (OCP)'s ERC-8263 extraction rule is written against. `AttestationIndex` sits alongside it as the transport-layer commitment store — the two are separate primitives by design.
+`TruthAnchorV1` emits the canonical `AnchorProof(uint8 agentIdScheme, bytes32 agentId, bytes32 proofHash, address operator, bytes aux)` event. The `ocp-verify@2.0.0` package can read it through its ERC-8263 profile, but the merged ERC-8281 defines one extraction rule, for its `Recorded` event, so these anchors are ERC-8263 proofs, not ERC-8281 proofs. `AttestationIndex` sits alongside it as the transport-layer commitment store — the two are separate primitives by design.
 
 **How ccip-router connects to ERC-8263:** ccip-router anchors its `commitmentHash` as the `proofHash` in `TruthAnchorV1`. ERC-8263's `proofHash` is deliberately opaque — the same anchor layer serves OCP, WYRIWE, and zkML uniformly. ccip-router's `commitmentHash = keccak256(abi.encode(agentId, modelHash, inputHash, outputHash, timestamp))` is one canonical instantiation of it, not the definition. Full chain: inference runs → gateway signs `WyriweAttestation` (producing `commitmentHash`) → `anchor(commitmentHash)` called on `TruthAnchorV1` as the `proofHash` → `AnchorProof` event emitted. To verify L3 anchoring, filter `AnchorProof` by the `proofHash` topic (= your `commitmentHash`) and compare the anchoring block's timestamp against your execution time. V1 is event-only by design (no per-anchor storage cost). A synchronous on-chain view (`IAnchorReader`) is proposed for ERC-8263 v0.3.
 
@@ -621,7 +621,7 @@ key from accidental or opportunistic request floods, but it is not a durable
 distributed quota. Multi-replica deployments must add an upstream shared rate
 limit at the load balancer or API gateway.
 
-### ERC-8281 (OCP) observation commitment (ERC-8263)
+### Commitment lookup (anchored via ERC-8263)
 ```
 GET /ocp/:inputHash
 → {
@@ -857,11 +857,13 @@ Protocol version `1` is the current stable spec. Nodes on a different version ar
 | EIP-3668 | Transport | CCIP-Read client-to-gateway | ✅ implemented |
 | WYRIWE | L2 Input trust | Triple-hash commitment, EIP-712 attestation | ✅ implemented |
 | ERC-8004 | L1 Identity | Agent identity `agentId` + `registryAddress` in attestation | ✅ implemented |
-| ERC-8281 (OCP) | L3 Commitment shape | keccak envelope binding agent, model, input, output, timestamp. `AttestationIndex` = transport-layer store. `/ocp/:inputHash` endpoint. | ✅ implemented |
+| Commitment shape (OCP-style) | L3 Commitment shape | keccak envelope binding agent, model, input, output, timestamp. `AttestationIndex` = transport-layer store. `/ocp/:inputHash` endpoint. Not ERC-8281 `Recorded` extraction; see the note below. | ✅ implemented |
 | ERC-8263 | L3 On-chain anchor | `commitmentHash` carried as `proofHash` in `TruthAnchorV1` (Vincent Wu), emitting `AnchorProof`. The same opaque anchor layer serves OCP, WYRIWE, and zkML uniformly. | ✅ implemented |
 | EIP-712 | L4 Attestation | Structured signing (via `withWyriwe`) | ✅ implemented |
 | VNI | L5 Node Identity | Signed node identity, peer gossip | ✅ implemented |
 | ERC-8275 | L6 Economics | Contribution attribution + Layer 2 snapshot freeze + commitmentHash | ✅ implemented |
+
+> **ERC-8281 note (Dec 2026).** ERC-8281 merged as Draft with a single extraction rule, for the `Recorded(bytes32,address)` event emitted by `record(bytes32)`. ccip-router anchors through ERC-8263 `AnchorProof`, which the merged ERC does not cover, so a strict ERC-8281 verifier does not verify these anchors. The tier and endpoint names `erc8281` / `ocp` (status pills, `/admin/api/audit`, `/ocp/:inputHash`) are historical and kept for API compatibility. Moving the anchor to `record()`, or following a profiles ERC if one is proposed, is open.
 
 ---
 
@@ -879,7 +881,7 @@ Protocol version `1` is the current stable spec. Nodes on a different version ar
 - [x] `withWyriwe()` — EIP-712 attestation, triple-hash chain, IDENTITY_SENTINEL path
 - [x] `/verify` — clean proof per namespace: `{ verified, signer, signingType, signature, attestation }`
 - [x] ERC-8004 identity — `AGENT_ID` + `REGISTRY_ADDRESS` + `CHAIN_ID`, `/identity` endpoint, `/health` field
-- [x] ERC-8281 (OCP) — `commitmentHash` in `WyriweAttestation`, `/ocp/:inputHash` endpoint
+- [x] OCP-style commitment shape — `commitmentHash` in `WyriweAttestation`, `/ocp/:inputHash` endpoint (anchored via ERC-8263, not ERC-8281 `record()`)
 - [x] ERC-8263 — `commitmentHash` as `proofHash` in `TruthAnchorV1`, `AnchorProof` event anchor layer
 - [x] Router SVG favicon, dinamic.eth design language
 - [x] Peer signer pinning — reject records with unexpected signer after first sync
@@ -997,7 +999,7 @@ Tests use `SQLiteDB(':memory:')` directly (bypassing the runtime singleton) and 
 
 - [ens-boiler](https://github.com/Echo-Merlini/ens-boiler) — opinionated ENS agent stack built on `ccip-router`
 - [WYRIWE](https://github.com/TMerlini/wyriwe) — input provenance spec
-- [ERC-8281 (OCP)](https://github.com/damonzwicker/observation-commitment-protocol) — observation commitment protocol
+- [ERC-8281 (OCP)](https://github.com/ethereum/ERCs/blob/master/ERCS/erc-8281.md) — Observation Commitment Protocol (merged as Draft, 1 Dec 2026); reference implementation: [damonzwicker/observation-commitment-protocol](https://github.com/damonzwicker/observation-commitment-protocol)
 
 ---
 

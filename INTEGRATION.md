@@ -40,7 +40,7 @@ A record commits to `keccak256(abi.encodePacked(inputHash, namespace, valueHash,
 ## 4. Further composition (optional stubs)
 
 > *Placeholders — add as the stack settles.*
-- Input provenance (ERC-8281/OCP + ERC-8299/WYRIWE) — committing a record's `inputHash` pre-execution.
+- Input provenance (ERC-8299/WYRIWE, commitment anchored via ERC-8263) — committing a record's `inputHash` pre-execution.
 - Validation networks (ERC-8294) — a composing network's `verificationProfile` over anchored records.
 
 ## References
